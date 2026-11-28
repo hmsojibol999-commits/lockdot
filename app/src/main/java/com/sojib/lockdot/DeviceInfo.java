@@ -179,6 +179,7 @@ public final class DeviceInfo {
             if (candidate.isEmpty() || isUnknown(candidate)) continue;
             String marketing = SocNames.lookup(candidate);
             if (marketing != null) {
+                marketing = SocNames.refine(marketing, readMaxCpuFreqKhz());
                 String code = candidate.equalsIgnoreCase(marketing) ? "" : " (" + candidate + ")";
                 return marketing + code;
             }
@@ -188,6 +189,18 @@ public final class DeviceInfo {
         if (!cpuInfo.isEmpty() && !isGenericCpuInfo(cpuInfo)) return cpuInfo;
         if (!hardware.isEmpty() && !isUnknown(hardware) && !isGenericCpuInfo(hardware)) return hardware + " (platform identifier)";
         return "SoC model not exposed by Android";
+    }
+
+    private static long readMaxCpuFreqKhz() {
+        long best = -1L;
+        int cores = Math.max(1, Math.min(128, Runtime.getRuntime().availableProcessors()));
+        for (int i = 0; i < cores; i++) {
+            String base = "/sys/devices/system/cpu/cpu" + i + "/cpufreq/";
+            long value = readLong(base + "cpuinfo_max_freq");
+            if (value <= 0) value = readLong(base + "scaling_max_freq");
+            if (value > best) best = value;
+        }
+        return best;
     }
 
     public static String getCpuArchitecture() {

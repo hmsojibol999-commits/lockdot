@@ -113,4 +113,24 @@ public final class SocNames {
         }
         return null;
     }
+
+    /**
+     * Narrows a generic range name using the real maximum CPU frequency (kHz) read from this phone.
+     * If the frequency is unknown, the generic range name is returned unchanged.
+     */
+    public static String refine(String marketing, long maxKhz) {
+        if (marketing == null || maxKhz <= 0) return marketing;
+        if (marketing.equals("Snapdragon 865 / 865+ / 870")) {
+            if (maxKhz >= 3150000L) return "Snapdragon 870";
+            if (maxKhz >= 3000000L) return "Snapdragon 865+";
+            if (maxKhz >= 2700000L) return "Snapdragon 865";
+        } else if (marketing.equals("Snapdragon 888 / 888+")) {
+            if (maxKhz >= 2950000L) return "Snapdragon 888+";
+            if (maxKhz >= 2700000L) return "Snapdragon 888";
+        } else if (marketing.equals("Snapdragon 855 / 855+")) {
+            if (maxKhz >= 2900000L) return "Snapdragon 855+";
+            if (maxKhz >= 2700000L) return "Snapdragon 855";
+        }
+        return marketing;
+    }
 }
