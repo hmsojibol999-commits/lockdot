@@ -1,17 +1,17 @@
-# HANDOFF — DevicePulse 2.0.0
+# HANDOFF — DevicePulse 2.1.0
 
 ## Product
 
 DevicePulse is a small offline Android utility. The Home screen is intentionally compact and contains three information groups plus one floating-button control.
 
-## Existing LockDot feature retained
+## Home Screen lock widget
 
-- Application ID remains `com.sojib.lockdot`.
-- AccessibilityService displays one movable 52dp floating lock icon only when the user enables it from the Home screen.
-- One tap calls `performGlobalAction(GLOBAL_ACTION_LOCK_SCREEN)`.
-- Drag saves the icon's position.
-- The Home screen can hide/show the floating icon without asking the user to re-enable the service each time.
-- The service never retrieves window content or performs gestures.
+- AppWidgetProvider exposes one 1×1 Home Screen widget containing only a lock icon.
+- The widget is added and positioned by the user from the launcher's Widgets picker; it is not an overlay and does not appear above other apps.
+- Tapping the widget sends a package-private broadcast to the enabled AccessibilityService.
+- AccessibilityService performs `GLOBAL_ACTION_LOCK_SCREEN`; it creates no window, overlay, floating control, or draggable view.
+- Accessibility configuration keeps `canRetrieveWindowContent=false` and `canPerformGestures=false`; the service does not inspect screen text or app windows.
+- No Device Administrator or `SYSTEM_ALERT_WINDOW` permission is required.
 
 ## New monitoring
 
@@ -33,7 +33,7 @@ DevicePulse is a small offline Android utility. The Home screen is intentionally
 ## Permissions
 
 - `android.permission.ACCESS_NETWORK_STATE` only in the manifest.
-- Accessibility binding is needed for the floating lock feature. Service config sets `canRetrieveWindowContent=false` and `canPerformGestures=false`.
+- Accessibility binding is needed only to let the Home Screen widget request `GLOBAL_ACTION_LOCK_SCREEN`. Service config sets `canRetrieveWindowContent=false` and `canPerformGestures=false`.
 - No Internet, overlay, Device Administrator, location, usage access, storage, phone-state, or notification permission.
 
 ## Build
@@ -59,11 +59,11 @@ DevicePulse is a small offline Android utility. The Home screen is intentionally
 2. Install the APK on Mi 11X / Android 13.
 3. Open DevicePulse and inspect Network, Battery and Hardware rows.
 4. Connect the original Xiaomi charger; observe whether MIUI exposes any charge-type sysfs label or charger maximum. Compare readings at several battery percentages.
-5. Enable the floating button from the Home screen. If restricted settings warning appears, use MIUI's Allow restricted settings path.
-6. Confirm one 52dp floating icon appears above other apps.
-7. Tap icon: verify screen locks; unlock using normal MIUI biometric/credential policy.
-8. Drag icon and confirm its position persists after service reconnect.
-9. Turn it off from DevicePulse and confirm the overlay disappears.
+5. Enable DevicePulse Accessibility from the app. If MIUI shows a restricted-settings warning, use its Allow restricted settings path.
+6. Long-press the Home Screen, open Widgets, select DevicePulse, and add the 1×1 Lock widget.
+7. Drag the widget beside the Camera or another Home Screen icon; confirm it does not appear over other apps.
+8. Tap the widget: verify the screen locks; unlock using normal MIUI biometric/credential policy.
+9. Open another app and confirm the widget is not visible there; return Home to see it again.
 10. Compare live network speed and since-boot totals against Android system traffic readings. Short intervals can show 0.00 due to rounding or idle traffic.
 
 ## Known limitations

@@ -141,7 +141,7 @@ public class MainActivity extends Activity {
         lockCardParams.topMargin = dp(18);
         root.addView(lockCard, lockCardParams);
 
-        TextView lockHeading = heading("FLOATING SCREEN LOCK");
+        TextView lockHeading = heading("HOME SCREEN LOCK WIDGET");
         lockCard.addView(lockHeading);
         lockStatus = new TextView(this);
         lockStatus.setTextColor(TEXT);
@@ -151,19 +151,19 @@ public class MainActivity extends Activity {
         lockCard.addView(lockStatus, lockStatusParams);
 
         lockControl = new Button(this);
-        lockControl.setText("ENABLE FLOATING BUTTON");
+        lockControl.setText("OPEN ACCESSIBILITY SETTINGS");
         lockControl.setAllCaps(false);
         lockControl.setTextColor(BG);
         lockControl.setTextSize(14);
         lockControl.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
         lockControl.setMinHeight(dp(48));
         lockControl.setBackground(roundRect(ACCENT, dp(12)));
-        lockControl.setOnClickListener(view -> toggleFloatingButton());
+        lockControl.setOnClickListener(view -> openAccessibilitySettings());
         LinearLayout.LayoutParams controlParams = params(-1, dp(50));
         controlParams.topMargin = dp(12);
         lockCard.addView(lockControl, controlParams);
 
-        TextView lockHint = smallText("Enable once to show one small movable lock icon above other apps. Tap that icon to lock the screen.");
+        TextView lockHint = smallText("After enabling Accessibility once, long-press the Home Screen, open Widgets, choose DevicePulse, then drag the 1x1 Lock widget beside your apps. It appears only on the Home Screen.");
         LinearLayout.LayoutParams hintParams = params(-1, -2);
         hintParams.topMargin = dp(8);
         lockCard.addView(lockHint, hintParams);
@@ -280,46 +280,27 @@ public class MainActivity extends Activity {
         return right;
     }
 
-    private void toggleFloatingButton() {
-        boolean serviceEnabled = isAccessibilityServiceEnabled();
-        boolean floatingEnabled = getSharedPreferences(PREFS, MODE_PRIVATE)
-                .getBoolean(KEY_FLOATING_ENABLED, false);
-
-        if (!serviceEnabled) {
-            getSharedPreferences(PREFS, MODE_PRIVATE).edit()
-                    .putBoolean(KEY_FLOATING_ENABLED, true).apply();
-            try {
-                startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS));
-            } catch (Exception exception) {
-                lockStatus.setText("Open Settings → Accessibility and enable DevicePulse manually.");
+    private void openAccessibilitySettings() {
+        try {
+            startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS));
+        } catch (Exception exception) {
+            if (lockStatus != null) {
+                lockStatus.setText("Open Settings, then Accessibility, and enable DevicePulse.");
             }
-            return;
         }
-
-        boolean newValue = !floatingEnabled;
-        getSharedPreferences(PREFS, MODE_PRIVATE).edit()
-                .putBoolean(KEY_FLOATING_ENABLED, newValue).apply();
-        Intent update = new Intent(ACTION_FLOATING_CHANGED);
-        update.setPackage(getPackageName());
-        sendBroadcast(update);
-        refreshLockControl();
     }
 
     private void refreshLockControl() {
         if (lockControl == null || lockStatus == null) return;
         boolean serviceEnabled = isAccessibilityServiceEnabled();
-        boolean floatingEnabled = getSharedPreferences(PREFS, MODE_PRIVATE)
-                .getBoolean(KEY_FLOATING_ENABLED, false);
-
-        if (!serviceEnabled) {
-            lockStatus.setText("Accessibility setup is required once.");
-            lockControl.setText("ENABLE IN ACCESSIBILITY SETTINGS");
-        } else if (floatingEnabled) {
-            lockStatus.setText("Floating lock button is ON");
-            lockControl.setText("TURN OFF FLOATING BUTTON");
+        if (serviceEnabled) {
+            lockStatus.setText("Ready. Add the DevicePulse 1x1 Lock widget to your Home Screen.");
+            lockControl.setText("ACCESSIBILITY ENABLED");
+            lockControl.setEnabled(false);
         } else {
-            lockStatus.setText("Floating lock button is OFF");
-            lockControl.setText("TURN ON FLOATING BUTTON");
+            lockStatus.setText("One-time Accessibility setup is required for the widget to lock the screen.");
+            lockControl.setText("OPEN ACCESSIBILITY SETTINGS");
+            lockControl.setEnabled(true);
         }
     }
 

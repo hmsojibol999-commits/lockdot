@@ -1,12 +1,12 @@
-# DevicePulse 2.0.0
+# DevicePulse 2.1.0
 
-A compact, offline Android device monitor with one optional floating screen-lock button. It is built in native Java with Android system APIs and no third-party libraries.
+A compact, offline Android device monitor with one 1x1 Home Screen lock widget. The widget stays on the Home Screen and does not float above other apps. It is built in native Java with Android system APIs and no third-party libraries.
 
 ## App behavior
 
 - One simple Home screen with Network, Battery/Charging, and Hardware information.
-- One optional floating lock icon. Enable it from the Home screen; tap the floating icon once to lock the screen; drag it to move it.
-- The floating icon can be hidden from the Home screen without disabling the Accessibility Service.
+- One 1x1 Home Screen Lock widget. Add it from the launcher's Widgets picker and drag it beside any Home Screen app icon.
+- The widget is visible only on the Home Screen; it does not appear over other apps. Tap it once to lock the screen.
 - Monitoring refreshes while the Home screen is open. It stops when the app is not visible to reduce battery use.
 - The project keeps the existing application ID `com.sojib.lockdot`, so a later DevicePulse APK can update an earlier LockDot APK signed with the same key.
 
@@ -44,13 +44,13 @@ Manifest permission:
 
 Accessibility service:
 
-- Required only for the optional floating lock button.
-- Uses `GLOBAL_ACTION_LOCK_SCREEN` and an accessibility overlay.
+- Required only so the Home Screen widget can request `GLOBAL_ACTION_LOCK_SCREEN`.
+- The service creates no overlay or floating window; the widget is a standard Android App Widget.
 - `canRetrieveWindowContent="false"` and `canPerformGestures="false"` are set. It does not read screen text, inspect app content, or automate taps.
 
 Not requested: Internet, location, phone state, usage access, storage, Device Administrator, `SYSTEM_ALERT_WINDOW`, account, analytics, or notification permissions.
 
-Accessibility access is sensitive. Review the source before enabling it. On some Xiaomi/MIUI builds, Android may show **Allow restricted settings** before the service can be enabled for a sideloaded app.
+Accessibility access is sensitive. The service does not read screen content, app text, or app windows. Review the source before enabling it. On some Xiaomi/MIUI builds, Android may show **Allow restricted settings** before the service can be enabled for a sideloaded app.
 
 ## Target device and Android versions
 
