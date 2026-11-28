@@ -1,22 +1,16 @@
 package com.sojib.lockdot;
 
 import android.app.Activity;
-import android.content.Intent;
-import android.content.pm.ShortcutInfo;
-import android.content.pm.ShortcutManager;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
-import android.graphics.drawable.Icon;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
-import android.provider.Settings;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
-import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -32,18 +26,8 @@ public class MainActivity extends Activity {
 
     private final Handler handler = new Handler(Looper.getMainLooper());
     private boolean resumed;
-    private long previousRx = -1L;
-    private long previousTx = -1L;
-    private long previousNetworkTime = -1L;
-    private long lastSlowRefresh = 0L;
+    private long lastSlowRefresh;
 
-    private TextView lockStatus;
-    private Button lockControl;
-    private TextView networkType;
-    private TextView downloadSpeed;
-    private TextView uploadSpeed;
-    private TextView totalDownload;
-    private TextView totalUpload;
     private TextView batteryState;
     private TextView batteryMode;
     private TextView batteryPower;
@@ -51,8 +35,11 @@ public class MainActivity extends Activity {
     private TextView batteryVoltage;
     private TextView batteryTemperature;
     private TextView batteryEta;
+    private TextView batteryNextPercent;
+    private TextView batteryEstimateSource;
     private TextView batteryHealth;
     private TextView chargerMax;
+
     private TextView socValue;
     private TextView coreValue;
     private TextView frequencyValue;
@@ -69,7 +56,7 @@ public class MainActivity extends Activity {
         public void run() {
             if (!resumed) return;
             refreshDashboard();
-            handler.postDelayed(this, 1_000L);
+            handler.postDelayed(this, 2_000L);
         }
     };
 
@@ -87,19 +74,15 @@ public class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         resumed = true;
-        refreshLockControl();
         refreshDashboard();
         handler.removeCallbacks(refreshRunnable);
-        handler.postDelayed(refreshRunnable, 1_000L);
+        handler.postDelayed(refreshRunnable, 2_000L);
     }
 
     @Override
     protected void onPause() {
         resumed = false;
         handler.removeCallbacks(refreshRunnable);
-        previousRx = -1L;
-        previousTx = -1L;
-        previousNetworkTime = -1L;
         super.onPause();
     }
 
@@ -125,71 +108,34 @@ public class MainActivity extends Activity {
         root.addView(title);
 
         TextView subtitle = new TextView(this);
-        subtitle.setText("Simple device monitor");
+        subtitle.setText("Charging and device performance");
         subtitle.setTextColor(MUTED);
         subtitle.setTextSize(13);
         LinearLayout.LayoutParams subParams = params(-1, -2);
         subParams.topMargin = dp(3);
         root.addView(subtitle, subParams);
 
-        LinearLayout lockCard = createCard();
-        LinearLayout.LayoutParams lockCardParams = params(-1, -2);
-        lockCardParams.topMargin = dp(18);
-        root.addView(lockCard, lockCardParams);
-
-        TextView lockHeading = heading("HOME SCREEN LOCK SHORTCUT");
-        lockCard.addView(lockHeading);
-        lockStatus = new TextView(this);
-        lockStatus.setTextColor(TEXT);
-        lockStatus.setTextSize(14);
-        LinearLayout.LayoutParams lockStatusParams = params(-1, -2);
-        lockStatusParams.topMargin = dp(8);
-        lockCard.addView(lockStatus, lockStatusParams);
-
-        lockControl = new Button(this);
-        lockControl.setText("ADD LOCK ICON TO HOME SCREEN");
-        lockControl.setAllCaps(false);
-        lockControl.setTextColor(BG);
-        lockControl.setTextSize(14);
-        lockControl.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
-        lockControl.setMinHeight(dp(48));
-        lockControl.setBackground(roundRect(ACCENT, dp(12)));
-        lockControl.setOnClickListener(view -> addHomeScreenShortcut());
-        LinearLayout.LayoutParams controlParams = params(-1, dp(50));
-        controlParams.topMargin = dp(12);
-        lockCard.addView(lockControl, controlParams);
-
-        TextView lockHint = smallText("Enable Accessibility once, then tap Add Lock Icon. Confirm the launcher prompt to place a Lock icon on your Home Screen. Drag it beside Camera or any other app. It does not float over apps.");
-        LinearLayout.LayoutParams hintParams = params(-1, -2);
-        hintParams.topMargin = dp(8);
-        lockCard.addView(lockHint, hintParams);
-
-        LinearLayout networkCard = createCard();
-        addCardTo(root, networkCard, "NETWORK");
-        networkType = addRow(networkCard, "Connection", "Checking...");
-        downloadSpeed = addRow(networkCard, "↓ Download speed", "0 Mbps");
-        uploadSpeed = addRow(networkCard, "↑ Upload speed", "0 Mbps");
-        totalDownload = addRow(networkCard, "Downloaded since boot", "Checking...");
-        totalUpload = addRow(networkCard, "Uploaded since boot", "Checking...");
-
         LinearLayout batteryCard = createCard();
-        addCardTo(root, batteryCard, "BATTERY & CHARGING");
+        addCardTo(root, batteryCard, "CHARGING MONITOR");
         batteryState = addRow(batteryCard, "Battery", "Checking...");
         batteryMode = addRow(batteryCard, "Charging type", "Checking...");
         batteryPower = addRow(batteryCard, "Battery power (estimate)", "Checking...");
-        batteryCurrent = addRow(batteryCard, "Current", "Checking...");
-        batteryVoltage = addRow(batteryCard, "Voltage", "Checking...");
-        batteryTemperature = addRow(batteryCard, "Temperature", "Checking...");
-        batteryEta = addRow(batteryCard, "Time to full", "Checking...");
+        batteryCurrent = addRow(batteryCard, "Battery current", "Checking...");
+        batteryVoltage = addRow(batteryCard, "Battery voltage", "Checking...");
+        batteryTemperature = addRow(batteryCard, "Battery temperature", "Checking...");
+        batteryEta = addRow(batteryCard, "Estimated time to 100%", "Checking...");
+        batteryNextPercent = addRow(batteryCard, "Estimated time to next 1%", "Checking...");
+        batteryEstimateSource = addRow(batteryCard, "Estimate source", "Checking...");
         chargerMax = addRow(batteryCard, "Charger capability", "Not reported");
         batteryHealth = addRow(batteryCard, "Battery health", "Checking...");
-        TextView chargingNote = smallText("Turbo / Quick Charge is shown only when the phone exposes a charger type. Wattage is an estimate at the battery, not the charger's rated output.");
+        TextView chargingNote = smallText(
+                "Charge times are estimates from Android battery data. Charging speed changes with temperature, battery level and phone usage. Unsupported readings are not guessed.");
         LinearLayout.LayoutParams chargingNoteParams = params(-1, -2);
         chargingNoteParams.topMargin = dp(8);
         batteryCard.addView(chargingNote, chargingNoteParams);
 
         LinearLayout hardwareCard = createCard();
-        addCardTo(root, hardwareCard, "HARDWARE");
+        addCardTo(root, hardwareCard, "DEVICE PERFORMANCE");
         socValue = addRow(hardwareCard, "Processor", "Checking...");
         coreValue = addRow(hardwareCard, "CPU cores", "Checking...");
         frequencyValue = addRow(hardwareCard, "CPU frequency", "Checking...");
@@ -200,12 +146,13 @@ public class MainActivity extends Activity {
         storageValue = addRow(hardwareCard, "Internal storage", "Checking...");
         displayValue = addRow(hardwareCard, "Display", "Checking...");
         thermalValue = addRow(hardwareCard, "System thermal status", "Checking...");
-        TextView hardwareNote = smallText("Some CPU frequency, CPU load, or thermal readings may be hidden by the phone firmware. GPU load is normally restricted for non-root apps.");
+        TextView hardwareNote = smallText(
+                "GPU utilization and exact CPU/GPU temperatures are not normally available to ordinary apps without vendor-specific access or root.");
         LinearLayout.LayoutParams hardwareNoteParams = params(-1, -2);
         hardwareNoteParams.topMargin = dp(8);
         hardwareCard.addView(hardwareNote, hardwareNoteParams);
 
-        TextView footer = smallText("Local monitoring · No account · No ads · No Internet access");
+        TextView footer = smallText("Offline · No account · No ads · No background monitoring");
         footer.setGravity(Gravity.CENTER);
         LinearLayout.LayoutParams footerParams = params(-1, -2);
         footerParams.topMargin = dp(20);
@@ -216,7 +163,7 @@ public class MainActivity extends Activity {
 
     private void addCardTo(LinearLayout root, LinearLayout card, String title) {
         LinearLayout.LayoutParams cardParams = params(-1, -2);
-        cardParams.topMargin = dp(12);
+        cardParams.topMargin = dp(14);
         root.addView(card, cardParams);
         card.addView(heading(title));
     }
@@ -276,128 +223,43 @@ public class MainActivity extends Activity {
         return right;
     }
 
-    private void openAccessibilitySettings() {
-        try {
-            startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS));
-        } catch (Exception exception) {
-            if (lockStatus != null) {
-                lockStatus.setText("Open Settings, then Accessibility, and enable DevicePulse.");
-            }
-        }
-    }
-
-    private void refreshLockControl() {
-        if (lockControl == null || lockStatus == null) return;
-        if (isAccessibilityServiceEnabled()) {
-            lockStatus.setText("Accessibility is enabled. Add the Lock icon to this Home Screen.");
-            lockControl.setText("ADD LOCK ICON TO HOME SCREEN");
-        } else {
-            lockStatus.setText("One-time Accessibility setup is required before the Lock shortcut can work.");
-            lockControl.setText("OPEN ACCESSIBILITY SETTINGS");
-        }
-        lockControl.setEnabled(true);
-    }
-
-    private void addHomeScreenShortcut() {
-        if (!isAccessibilityServiceEnabled()) {
-            openAccessibilitySettings();
-            return;
-        }
-
-        ShortcutManager manager = getSystemService(ShortcutManager.class);
-        if (manager == null || !manager.isRequestPinShortcutSupported()) {
-            lockStatus.setText("This Home Screen launcher does not support pinned shortcuts.");
-            return;
-        }
-
-        Intent launchIntent = new Intent(this, LockShortcutActivity.class);
-        launchIntent.setAction(LockShortcutActivity.ACTION_LOCK_SCREEN);
-
-        ShortcutInfo shortcut = new ShortcutInfo.Builder(this, "devicepulse_lock_screen")
-                .setShortLabel("Lock")
-                .setLongLabel("Lock screen")
-                .setIcon(Icon.createWithResource(this, R.drawable.ic_shortcut_lock))
-                .setIntent(launchIntent)
-                .build();
-
-        lockControl.setEnabled(false);
-        lockStatus.setText("Requesting launcher confirmation...");
-        Thread pinThread = new Thread(() -> {
-            try {
-                final boolean accepted = manager.requestPinShortcut(shortcut, null);
-                runOnUiThread(() -> {
-                    if (isFinishing()) return;
-                    lockControl.setEnabled(true);
-                    if (accepted) {
-                        lockStatus.setText("Request sent. Accept the launcher's Add to Home Screen prompt.");
-                    } else {
-                        lockStatus.setText("The current launcher does not accept pinned shortcuts.");
-                    }
-                });
-            } catch (RuntimeException exception) {
-                final String errorName = exception.getClass().getSimpleName();
-                runOnUiThread(() -> {
-                    if (isFinishing()) return;
-                    lockControl.setEnabled(true);
-                    lockStatus.setText("Could not request the shortcut: " + errorName);
-                });
-            }
-        }, "DevicePulse-ShortcutPin");
-        pinThread.setDaemon(true);
-        pinThread.start();
-    }
-
-    private boolean isAccessibilityServiceEnabled() {
-        return LockAccessibilityService.isEnabled(this);
-    }
-
-
     private void refreshDashboard() {
-        updateNetwork();
         updateBattery();
         updateHardware();
     }
 
-    private void updateNetwork() {
-        networkType.setText(DeviceInfo.getNetworkType(this));
-        long rx = DeviceInfo.totalDownloadedBytes();
-        long tx = DeviceInfo.totalUploadedBytes();
-        long now = SystemClock.elapsedRealtime();
-        long rxRate = -1L;
-        long txRate = -1L;
-
-        if (rx >= 0 && tx >= 0 && previousRx >= 0 && previousTx >= 0
-                && previousNetworkTime >= 0 && now > previousNetworkTime) {
-            long elapsed = now - previousNetworkTime;
-            rxRate = Math.max(0L, (rx - previousRx) * 1_000L / elapsed);
-            txRate = Math.max(0L, (tx - previousTx) * 1_000L / elapsed);
-        }
-        previousRx = rx;
-        previousTx = tx;
-        previousNetworkTime = now;
-
-        downloadSpeed.setText(DeviceInfo.formatSpeed(rxRate));
-        uploadSpeed.setText(DeviceInfo.formatSpeed(txRate));
-        totalDownload.setText(DeviceInfo.formatBytes(this, rx));
-        totalUpload.setText(DeviceInfo.formatBytes(this, tx));
-    }
-
     private void updateBattery() {
         DeviceInfo.BatteryData battery = DeviceInfo.readBattery(this);
+        ChargeEstimator.Estimate estimate = ChargeEstimator.read(this, battery);
+
         String percent = battery.level >= 0 ? battery.level + "%" : "Unknown";
         batteryState.setText(battery.state + " · " + percent + " · " + battery.source);
         batteryMode.setText(battery.chargeType);
         batteryPower.setText(Double.isNaN(battery.batteryPowerWatts)
-                ? "Not exposed" : String.format(Locale.US, "%.2f W (battery-side estimate)", battery.batteryPowerWatts));
+                ? "Not exposed"
+                : String.format(Locale.US, "%.2f W (battery-side estimate)", battery.batteryPowerWatts));
         batteryCurrent.setText(battery.currentMicroamps == Long.MIN_VALUE
-                ? "Not exposed" : String.format(Locale.US, "%.0f mA", Math.abs(battery.currentMicroamps) / 1_000.0));
+                ? "Not exposed"
+                : String.format(Locale.US, "%.0f mA", Math.abs(battery.currentMicroamps) / 1_000.0));
         batteryVoltage.setText(battery.voltageMillivolts <= 0
-                ? "Not exposed" : String.format(Locale.US, "%.3f V", battery.voltageMillivolts / 1_000.0));
+                ? "Not exposed"
+                : String.format(Locale.US, "%.3f V", battery.voltageMillivolts / 1_000.0));
         batteryTemperature.setText(battery.temperatureTenthsC < 0
-                ? "Not exposed" : String.format(Locale.US, "%.1f °C", battery.temperatureTenthsC / 10.0));
-        batteryEta.setText(battery.charging
-                ? DeviceInfo.formatEta(battery.timeToFullMillis)
-                : (battery.full ? "Full" : "—"));
+                ? "Not exposed"
+                : String.format(Locale.US, "%.1f °C", battery.temperatureTenthsC / 10.0));
+
+        if (battery.full || battery.level >= 100) {
+            batteryEta.setText("Fully charged");
+            batteryNextPercent.setText("Fully charged");
+        } else if (!battery.charging) {
+            batteryEta.setText("Not charging");
+            batteryNextPercent.setText("Not charging");
+        } else {
+            batteryEta.setText(ChargeEstimator.formatDuration(estimate.timeToFullMillis));
+            batteryNextPercent.setText(ChargeEstimator.formatDuration(estimate.timeToNextPercentMillis));
+        }
+
+        batteryEstimateSource.setText(estimate.source);
         chargerMax.setText(Double.isNaN(battery.reportedChargerMaxWatts)
                 ? "Not reported by system"
                 : String.format(Locale.US, "%.1f W max (system report)", battery.reportedChargerMaxWatts));
@@ -409,16 +271,19 @@ public class MainActivity extends Activity {
         if (lastSlowRefresh != 0 && now - lastSlowRefresh < 4_000L) {
             double usage = DeviceInfo.readCpuUsagePercent();
             cpuLoadValue.setText(Double.isNaN(usage)
-                    ? "Not exposed" : String.format(Locale.US, "%.0f%% (system estimate)", usage));
+                    ? "Not exposed"
+                    : String.format(Locale.US, "%.0f%% (system estimate)", usage));
             return;
         }
+
         lastSlowRefresh = now;
         socValue.setText(DeviceInfo.getSocName());
         coreValue.setText(DeviceInfo.getCpuCoreCount());
         frequencyValue.setText(DeviceInfo.getCpuFrequency());
         double usage = DeviceInfo.readCpuUsagePercent();
         cpuLoadValue.setText(Double.isNaN(usage)
-                ? "Not exposed" : String.format(Locale.US, "%.0f%% (system estimate)", usage));
+                ? "Not exposed"
+                : String.format(Locale.US, "%.0f%% (system estimate)", usage));
         ramValue.setText(DeviceInfo.getRam(this));
         storageValue.setText(DeviceInfo.getStorage(this));
         displayValue.setText(DeviceInfo.getDisplayInfo(this));

@@ -1,90 +1,47 @@
-# DevicePulse 2.2.0
+# DevicePulse 2.4.0
 
-A compact, offline Android device monitor with one optional pinned Home Screen Lock shortcut. The Lock icon stays on the Home Screen and does not float above other apps. It is built in native Java with Android system APIs and no third-party libraries.
+DevicePulse is an offline Android utility with two sections: Charging Monitor and Device Performance. It is built in native Java using Android system APIs, with no third-party libraries, account, ads, backend, or Internet permission.
 
 ## App behavior
 
-- One simple Home screen with Network, Battery/Charging, and Hardware information.
-- One optional pinned Home Screen Lock shortcut. Tap **Add Lock Icon to Home Screen** inside DevicePulse and accept the launcher confirmation.
-- Drag the Lock shortcut beside Camera or any other Home Screen app icon. It appears only on the Home Screen; it does not float over other apps. Tap it once to lock the screen.
-- Monitoring refreshes while the Home screen is open. It stops when the app is not visible to reduce battery use.
-- The project keeps the existing application ID `com.sojib.lockdot`, so a later DevicePulse APK can update an earlier LockDot APK signed with the same key.
+- Charging Monitor shows battery level/state/source, charge type when exposed, current, voltage, battery-side power estimate, temperature, health, system-reported charger capability, estimated time to 100%, and estimated time to the next 1%.
+- Device Performance shows SoC, CPU cores/frequency/load, GPU renderer, RAM, internal storage, display and Android thermal status.
+- Dashboard polling runs only while the Activity is visible and refreshes every 2 seconds. The app does not declare a background service or AccessibilityService.
+- Network monitoring and the old Home Screen lock shortcut have been removed.
 
-## Device measurements
+## Charging estimate accuracy
 
-### Network
+- Android's `BatteryManager.computeChargeTimeRemaining()` is preferred for the estimated time to full.
+- If Android cannot provide an ETA, the app estimates from `BATTERY_PROPERTY_CHARGE_COUNTER`, battery percentage and positive charging current when those readings are exposed.
+- Time to the next 1% is estimated from the fuel-gauge capacity estimate and average charging current (or instantaneous current if average current is unavailable).
+- The estimate is not a promise or a fixed countdown. Charge rate changes with temperature, battery percentage, screen activity, charger and firmware behavior. Unsupported or invalid sensor values are shown as unavailable, never invented.
+- Battery-side watts are current × battery voltage. This is not the charger's rated input wattage.
+- Quick Charge / USB-PD / proprietary fast-charge labels and charger maximum wattage are shown only when readable system values are exposed.
 
-- Live download/upload speed is calculated from `TrafficStats` counter differences.
-- Downloaded/uploaded totals are Android's device-wide counters since the last device boot. They are not per-app totals and reset after a reboot.
-- The app requests only `ACCESS_NETWORK_STATE` to identify Wi-Fi/mobile/other connection type. It does not request `INTERNET` permission.
+## Performance measurement limits
 
-### Battery and charging
-
-- Battery percentage, state, plugged source, voltage, temperature, and health come from Android's battery status broadcast.
-- Current comes from `BatteryManager.BATTERY_PROPERTY_CURRENT_NOW` when the phone's battery gauge exposes it.
-- Battery-side power is estimated as `absolute current × battery voltage`. This is not the charger adapter's rated wattage and is not a direct USB power-meter reading.
-- Android's estimated time-to-full is shown only when the system supplies an estimate.
-- Quick Charge / USB-PD / Xiaomi Turbo labels are best-effort. The app checks readable power-supply type files when firmware exposes them. If no reliable label is exposed, it says so instead of guessing. Charger maximum wattage is displayed only if Android includes those values in the battery broadcast.
-
-### CPU, GPU, RAM and storage
-
-- SoC identity is read from Android build properties. A known Mi 11X model identifier maps to the official Snapdragon 870 hardware specification.
-- CPU core count and CPU frequency are read from Android/system information where readable. CPU load is sampled from `/proc/stat` only where the firmware permits access.
-- GPU name and OpenGL renderer/version are read through a temporary EGL/OpenGL ES context. GPU utilization is usually not available to ordinary third-party apps, so it is labelled unavailable rather than fabricated.
-- RAM comes from `ActivityManager.MemoryInfo`; storage comes from `StatFs` for the data partition.
-- The thermal line is Android's overall thermal status, not a claimed CPU/GPU temperature sensor reading.
-
-Some values depend on the phone firmware and may display **Not exposed**. This is expected on Android devices that restrict those readings.
+- SoC identity is read from Android build properties, with a known Mi 11X model fallback to Snapdragon 870.
+- CPU core count/frequency and CPU load use Android/system readings where accessible.
+- GPU name is read through a temporary EGL/OpenGL ES context. GPU utilization and exact CPU/GPU temperature are generally unavailable to ordinary non-root apps; the app does not fabricate them.
+- RAM comes from `ActivityManager.MemoryInfo`; storage comes from `StatFs`.
+- Thermal status is Android's overall device thermal status, not a CPU/GPU sensor temperature.
 
 ## Permissions and privacy
 
-Manifest permission:
+The app requests no Android runtime or manifest permissions. It does not use Accessibility, overlays, Device Administrator, Internet, location, notification, storage, or usage-access permissions. There is no scheduled worker or foreground/background monitoring service. Refresh callbacks stop in `onPause()` and resume when the app returns to the foreground.
 
-- `ACCESS_NETWORK_STATE` — identifies the current network transport.
+## Target and build
 
-Accessibility service:
+- Main test target: Xiaomi Mi 11X, Android 13
+- Minimum SDK: Android 9 (API 28)
+- Compile/target SDK: 36
+- Java 17; Android Gradle Plugin 9.5.0; Gradle 9.6.0
 
-- Required only so the Home Screen shortcut can request `GLOBAL_ACTION_LOCK_SCREEN`.
-- The service creates no overlay or floating window. The pinned shortcut launches a transparent, no-UI activity that asks the enabled AccessibilityService to lock the screen.
-- `canRetrieveWindowContent="false"` and `canPerformGestures="false"` are set. It does not read screen text, inspect app content, or automate taps.
+## Build APK with GitHub Actions
 
-Not requested: Internet, location, phone state, usage access, storage, Device Administrator, `SYSTEM_ALERT_WINDOW`, account, analytics, or notification permissions.
+1. Commit and push the changed files to `main`.
+2. Open GitHub → `lockdot` → Actions → Build DevicePulse APK.
+3. Download the `DevicePulse-debug-apk` artifact from the successful run.
+4. Extract and install `app-debug.apk`.
 
-Accessibility access is sensitive. The service does not read screen content, app text, or app windows. Review the source before enabling it. On some Xiaomi/MIUI builds, Android may show **Allow restricted settings** before the service can be enabled for a sideloaded app.
-
-## Target device and Android versions
-
-- Main test target: Xiaomi Mi 11X, Android 13.
-- Minimum SDK: Android 9 (API 28).
-- Compile/target SDK: 36.
-- Java 17.
-
-The Mi 11X's official published specifications list Snapdragon 870, Adreno 650 and 33 W wired fast charging. The app does not assume that a connected charger is currently delivering 33 W; it displays readings exposed by the phone.
-
-## Build APK with GitHub Actions (phone-only workflow)
-
-1. Commit the changed project files and push them to the existing `main` branch.
-2. Open GitHub → `lockdot` → **Actions** → **Build DevicePulse APK**.
-3. Open the successful run and download the **DevicePulse-debug-apk** artifact.
-4. Extract the artifact ZIP and install `app-debug.apk` on the phone.
-
-### Termux update commands
-
-```bash
-cd ~/DevicePulse
-git add app README.md HANDOFF.md
-git commit -m "Add pinned Home Screen lock shortcut"
-git push origin main
-```
-
-Do not use `git push --force` for routine updates. Keep the existing repository history. If Git reports that the remote has newer commits, inspect `git status` and pull/rebase before pushing.
-
-## Build configuration
-
-- Android Gradle Plugin: 9.5.0
-- Gradle: 9.6.0
-- JDK: 17
-- Android SDK Platform: 36
-- Android Build Tools: 36.0.0
-
-Versions are pinned in the project and GitHub Actions workflow to avoid floating dependency versions.
+Routine updates should use normal `git push`, not `git push --force`.
