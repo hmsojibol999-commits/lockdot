@@ -1,18 +1,18 @@
 package com.sojib.lockdot;
 
 import android.app.Activity;
-import android.content.ComponentName;
-import android.content.Context;
 import android.content.Intent;
+import android.content.pm.ShortcutInfo;
+import android.content.pm.ShortcutManager;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.Icon;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
 import android.provider.Settings;
-import android.text.TextUtils;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
@@ -24,15 +24,11 @@ import android.widget.TextView;
 import java.util.Locale;
 
 public class MainActivity extends Activity {
-    private static final String PREFS = "devicepulse_settings";
-    private static final String KEY_FLOATING_ENABLED = "floating_enabled";
     private static final int BG = Color.rgb(11, 17, 23);
     private static final int CARD = Color.rgb(20, 29, 38);
     private static final int MUTED = Color.rgb(151, 166, 180);
     private static final int TEXT = Color.rgb(240, 245, 248);
     private static final int ACCENT = Color.rgb(54, 214, 160);
-    private static final String ACTION_FLOATING_CHANGED =
-            "com.sojib.lockdot.action.FLOATING_BUTTON_CHANGED";
 
     private final Handler handler = new Handler(Looper.getMainLooper());
     private boolean resumed;
@@ -141,7 +137,7 @@ public class MainActivity extends Activity {
         lockCardParams.topMargin = dp(18);
         root.addView(lockCard, lockCardParams);
 
-        TextView lockHeading = heading("HOME SCREEN LOCK WIDGET");
+        TextView lockHeading = heading("HOME SCREEN LOCK SHORTCUT");
         lockCard.addView(lockHeading);
         lockStatus = new TextView(this);
         lockStatus.setTextColor(TEXT);
@@ -151,19 +147,19 @@ public class MainActivity extends Activity {
         lockCard.addView(lockStatus, lockStatusParams);
 
         lockControl = new Button(this);
-        lockControl.setText("OPEN ACCESSIBILITY SETTINGS");
+        lockControl.setText("ADD LOCK ICON TO HOME SCREEN");
         lockControl.setAllCaps(false);
         lockControl.setTextColor(BG);
         lockControl.setTextSize(14);
         lockControl.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
         lockControl.setMinHeight(dp(48));
         lockControl.setBackground(roundRect(ACCENT, dp(12)));
-        lockControl.setOnClickListener(view -> openAccessibilitySettings());
+        lockControl.setOnClickListener(view -> addHomeScreenShortcut());
         LinearLayout.LayoutParams controlParams = params(-1, dp(50));
         controlParams.topMargin = dp(12);
         lockCard.addView(lockControl, controlParams);
 
-        TextView lockHint = smallText("After enabling Accessibility once, long-press the Home Screen, open Widgets, choose DevicePulse, then drag the 1x1 Lock widget beside your apps. It appears only on the Home Screen.");
+        TextView lockHint = smallText("Enable Accessibility once, then tap Add Lock Icon. Confirm the launcher prompt to place a Lock icon on your Home Screen. Drag it beside Camera or any other app. It does not float over apps.");
         LinearLayout.LayoutParams hintParams = params(-1, -2);
         hintParams.topMargin = dp(8);
         lockCard.addView(lockHint, hintParams);
@@ -292,37 +288,69 @@ public class MainActivity extends Activity {
 
     private void refreshLockControl() {
         if (lockControl == null || lockStatus == null) return;
-        boolean serviceEnabled = isAccessibilityServiceEnabled();
-        if (serviceEnabled) {
-            lockStatus.setText("Ready. Add the DevicePulse 1x1 Lock widget to your Home Screen.");
-            lockControl.setText("ACCESSIBILITY ENABLED");
-            lockControl.setEnabled(false);
+        if (isAccessibilityServiceEnabled()) {
+            lockStatus.setText("Accessibility is enabled. Add the Lock icon to this Home Screen.");
+            lockControl.setText("ADD LOCK ICON TO HOME SCREEN");
         } else {
-            lockStatus.setText("One-time Accessibility setup is required for the widget to lock the screen.");
+            lockStatus.setText("One-time Accessibility setup is required before the Lock shortcut can work.");
             lockControl.setText("OPEN ACCESSIBILITY SETTINGS");
-            lockControl.setEnabled(true);
         }
+        lockControl.setEnabled(true);
+    }
+
+    private void addHomeScreenShortcut() {
+        if (!isAccessibilityServiceEnabled()) {
+            openAccessibilitySettings();
+            return;
+        }
+
+        ShortcutManager manager = getSystemService(ShortcutManager.class);
+        if (manager == null || !manager.isRequestPinShortcutSupported()) {
+            lockStatus.setText("This Home Screen launcher does not support pinned shortcuts.");
+            return;
+        }
+
+        Intent launchIntent = new Intent(this, LockShortcutActivity.class);
+        launchIntent.setAction(LockShortcutActivity.ACTION_LOCK_SCREEN);
+
+        ShortcutInfo shortcut = new ShortcutInfo.Builder(this, "devicepulse_lock_screen")
+                .setShortLabel("Lock")
+                .setLongLabel("Lock screen")
+                .setIcon(Icon.createWithResource(this, R.drawable.ic_shortcut_lock))
+                .setIntent(launchIntent)
+                .build();
+
+        lockControl.setEnabled(false);
+        lockStatus.setText("Requesting launcher confirmation...");
+        Thread pinThread = new Thread(() -> {
+            try {
+                final boolean accepted = manager.requestPinShortcut(shortcut, null);
+                runOnUiThread(() -> {
+                    if (isFinishing()) return;
+                    lockControl.setEnabled(true);
+                    if (accepted) {
+                        lockStatus.setText("Request sent. Accept the launcher's Add to Home Screen prompt.");
+                    } else {
+                        lockStatus.setText("The current launcher does not accept pinned shortcuts.");
+                    }
+                });
+            } catch (RuntimeException exception) {
+                final String errorName = exception.getClass().getSimpleName();
+                runOnUiThread(() -> {
+                    if (isFinishing()) return;
+                    lockControl.setEnabled(true);
+                    lockStatus.setText("Could not request the shortcut: " + errorName);
+                });
+            }
+        }, "DevicePulse-ShortcutPin");
+        pinThread.setDaemon(true);
+        pinThread.start();
     }
 
     private boolean isAccessibilityServiceEnabled() {
-        String enabledServices = Settings.Secure.getString(
-                getContentResolver(), Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES);
-        if (TextUtils.isEmpty(enabledServices)) return false;
-
-        ComponentName expected = new ComponentName(this, LockAccessibilityService.class);
-        String expectedFull = expected.flattenToString();
-        String expectedShort = expected.flattenToShortString();
-        TextUtils.SimpleStringSplitter splitter = new TextUtils.SimpleStringSplitter(':');
-        splitter.setString(enabledServices);
-        while (splitter.hasNext()) {
-            String entry = splitter.next();
-            if (expectedFull.equalsIgnoreCase(entry)
-                    || expectedShort.equalsIgnoreCase(entry)) return true;
-            ComponentName parsed = ComponentName.unflattenFromString(entry);
-            if (expected.equals(parsed)) return true;
-        }
-        return false;
+        return LockAccessibilityService.isEnabled(this);
     }
+
 
     private void refreshDashboard() {
         updateNetwork();

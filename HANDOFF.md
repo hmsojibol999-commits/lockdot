@@ -1,17 +1,17 @@
-# HANDOFF — DevicePulse 2.1.0
+# HANDOFF — DevicePulse 2.2.0
 
 ## Product
 
-DevicePulse is a small offline Android utility. The Home screen is intentionally compact and contains three information groups plus one floating-button control.
+DevicePulse is a small offline Android utility. The Home screen is intentionally compact and contains three information groups plus one control for adding a pinned Home Screen Lock shortcut.
 
-## Home Screen lock widget
+## Home Screen lock shortcut
 
-- AppWidgetProvider exposes one 1×1 Home Screen widget containing only a lock icon.
-- The widget is added and positioned by the user from the launcher's Widgets picker; it is not an overlay and does not appear above other apps.
-- Tapping the widget sends a package-private broadcast to the enabled AccessibilityService.
-- AccessibilityService performs `GLOBAL_ACTION_LOCK_SCREEN`; it creates no window, overlay, floating control, or draggable view.
+- MainActivity requests a pinned launcher shortcut through Android `ShortcutManager.requestPinShortcut()`.
+- The launcher decides whether it supports pinning and asks the user to confirm adding the icon; a true API return means the request is supported, not that the user accepted it.
+- The pinned shortcut targets `LockShortcutActivity`, a transparent no-display activity that validates its explicit action and finishes immediately.
+- The shortcut activity calls the enabled `LockAccessibilityService` in the same app process; the service performs `GLOBAL_ACTION_LOCK_SCREEN`.
 - Accessibility configuration keeps `canRetrieveWindowContent=false` and `canPerformGestures=false`; the service does not inspect screen text or app windows.
-- No Device Administrator or `SYSTEM_ALERT_WINDOW` permission is required.
+- No AppWidget, overlay, draggable floating view, Device Administrator, or `SYSTEM_ALERT_WINDOW` permission is used.
 
 ## New monitoring
 
@@ -33,7 +33,7 @@ DevicePulse is a small offline Android utility. The Home screen is intentionally
 ## Permissions
 
 - `android.permission.ACCESS_NETWORK_STATE` only in the manifest.
-- Accessibility binding is needed only to let the Home Screen widget request `GLOBAL_ACTION_LOCK_SCREEN`. Service config sets `canRetrieveWindowContent=false` and `canPerformGestures=false`.
+- Accessibility binding is needed only to let the pinned Home Screen shortcut request `GLOBAL_ACTION_LOCK_SCREEN` through the transparent shortcut activity. Service config sets `canRetrieveWindowContent=false` and `canPerformGestures=false`.
 - No Internet, overlay, Device Administrator, location, usage access, storage, phone-state, or notification permission.
 
 ## Build
@@ -60,10 +60,10 @@ DevicePulse is a small offline Android utility. The Home screen is intentionally
 3. Open DevicePulse and inspect Network, Battery and Hardware rows.
 4. Connect the original Xiaomi charger; observe whether MIUI exposes any charge-type sysfs label or charger maximum. Compare readings at several battery percentages.
 5. Enable DevicePulse Accessibility from the app. If MIUI shows a restricted-settings warning, use its Allow restricted settings path.
-6. Long-press the Home Screen, open Widgets, select DevicePulse, and add the 1×1 Lock widget.
-7. Drag the widget beside the Camera or another Home Screen icon; confirm it does not appear over other apps.
-8. Tap the widget: verify the screen locks; unlock using normal MIUI biometric/credential policy.
-9. Open another app and confirm the widget is not visible there; return Home to see it again.
+6. In DevicePulse, tap Add Lock Icon to Home Screen and accept the launcher confirmation if shown.
+7. Confirm the Lock icon appears on the Home Screen and drag it beside Camera or another app icon.
+8. Tap the Lock icon: verify the screen locks; unlock using normal MIUI biometric/credential policy.
+9. Open another app and confirm the Lock icon is not visible there; return Home to see it again.
 10. Compare live network speed and since-boot totals against Android system traffic readings. Short intervals can show 0.00 due to rounding or idle traffic.
 
 ## Known limitations

@@ -19,6 +19,13 @@
             </intent-filter>
         </activity>
 
+        <activity
+            android:name=".LockShortcutActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:noHistory="true"
+            android:theme="@android:style/Theme.NoDisplay" />
+
         <service
             android:name=".LockAccessibilityService"
             android:description="@string/accessibility_service_description"
@@ -33,20 +40,6 @@
                 android:resource="@xml/accessibility_service_config" />
         </service>
 
-        <receiver
-            android:name=".DevicePulseWidgetProvider"
-            android:exported="true">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-            </intent-filter>
-            <meta-data
-                android:name="android.appwidget.provider"
-                android:resource="@xml/devicepulse_widget_info" />
-        </receiver>
-
-        <receiver
-            android:name=".DevicePulseWidgetClickReceiver"
-            android:exported="false" />
 
     </application>
 </manifest>

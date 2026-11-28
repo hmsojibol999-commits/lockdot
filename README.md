@@ -1,12 +1,12 @@
-# DevicePulse 2.1.0
+# DevicePulse 2.2.0
 
-A compact, offline Android device monitor with one 1x1 Home Screen lock widget. The widget stays on the Home Screen and does not float above other apps. It is built in native Java with Android system APIs and no third-party libraries.
+A compact, offline Android device monitor with one optional pinned Home Screen Lock shortcut. The Lock icon stays on the Home Screen and does not float above other apps. It is built in native Java with Android system APIs and no third-party libraries.
 
 ## App behavior
 
 - One simple Home screen with Network, Battery/Charging, and Hardware information.
-- One 1x1 Home Screen Lock widget. Add it from the launcher's Widgets picker and drag it beside any Home Screen app icon.
-- The widget is visible only on the Home Screen; it does not appear over other apps. Tap it once to lock the screen.
+- One optional pinned Home Screen Lock shortcut. Tap **Add Lock Icon to Home Screen** inside DevicePulse and accept the launcher confirmation.
+- Drag the Lock shortcut beside Camera or any other Home Screen app icon. It appears only on the Home Screen; it does not float over other apps. Tap it once to lock the screen.
 - Monitoring refreshes while the Home screen is open. It stops when the app is not visible to reduce battery use.
 - The project keeps the existing application ID `com.sojib.lockdot`, so a later DevicePulse APK can update an earlier LockDot APK signed with the same key.
 
@@ -44,8 +44,8 @@ Manifest permission:
 
 Accessibility service:
 
-- Required only so the Home Screen widget can request `GLOBAL_ACTION_LOCK_SCREEN`.
-- The service creates no overlay or floating window; the widget is a standard Android App Widget.
+- Required only so the Home Screen shortcut can request `GLOBAL_ACTION_LOCK_SCREEN`.
+- The service creates no overlay or floating window. The pinned shortcut launches a transparent, no-UI activity that asks the enabled AccessibilityService to lock the screen.
 - `canRetrieveWindowContent="false"` and `canPerformGestures="false"` are set. It does not read screen text, inspect app content, or automate taps.
 
 Not requested: Internet, location, phone state, usage access, storage, Device Administrator, `SYSTEM_ALERT_WINDOW`, account, analytics, or notification permissions.
@@ -63,40 +63,21 @@ The Mi 11X's official published specifications list Snapdragon 870, Adreno 650 a
 
 ## Build APK with GitHub Actions (phone-only workflow)
 
-1. Keep the existing GitHub repository named `lockdot`.
-2. Download and extract this ZIP on the Android phone.
-3. Force-push the project root to the repository's `main` branch using the Termux commands below. This replaces the README-only commit currently in the repo, as requested.
-4. Open GitHub → `lockdot` → **Actions** → **Build DevicePulse APK**.
-5. Wait for the workflow to complete successfully.
-6. Open the successful run and download the **DevicePulse-debug-apk** artifact.
-7. Extract the artifact ZIP and install `app-debug.apk`.
+1. Commit the changed project files and push them to the existing `main` branch.
+2. Open GitHub → `lockdot` → **Actions** → **Build DevicePulse APK**.
+3. Open the successful run and download the **DevicePulse-debug-apk** artifact.
+4. Extract the artifact ZIP and install `app-debug.apk` on the phone.
 
-### Termux force-push commands
-
-Replace `YOUR_GITHUB_USERNAME` with the account that owns the existing `lockdot` repository.
+### Termux update commands
 
 ```bash
-termux-setup-storage
-
-cd ~
-rm -rf ~/DevicePulse
-unzip -o /sdcard/Download/DevicePulse_Project.zip -d ~
 cd ~/DevicePulse
-
-git init
-git branch -M main
-git add -A
-git commit -m "Build DevicePulse device monitor"
-
-git remote add origin https://github.com/YOUR_GITHUB_USERNAME/lockdot.git 2>/dev/null || \
-  git remote set-url origin https://github.com/YOUR_GITHUB_USERNAME/lockdot.git
-
-git push --force -u origin main
+git add app README.md HANDOFF.md
+git commit -m "Add pinned Home Screen lock shortcut"
+git push origin main
 ```
 
-**Warning:** `git push --force` replaces the remote `main` branch history. The README-only commit will be overwritten. The project contains a new README, so the repository will not be left without documentation.
-
-If Git asks for a password, use a GitHub Personal Access Token with repository contents write access; do not put the token in this project or save it in a script.
+Do not use `git push --force` for routine updates. Keep the existing repository history. If Git reports that the remote has newer commits, inspect `git status` and pull/rebase before pushing.
 
 ## Build configuration
 

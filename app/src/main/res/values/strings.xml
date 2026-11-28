@@ -1,6 +1,5 @@
 <resources>
     <string name="app_name">DevicePulse</string>
-    <string name="accessibility_service_label">DevicePulse lock widget service</string>
-    <string name="accessibility_service_description">Allows the DevicePulse Home Screen widget to lock the device. This service does not read screen content or app windows.</string>
-    <string name="widget_lock_description">Lock screen</string>
+    <string name="accessibility_service_label">DevicePulse lock shortcut service</string>
+    <string name="accessibility_service_description">Allows the DevicePulse Home Screen shortcut to lock the device. This service does not read screen content or app windows.</string>
 </resources>

@@ -1,45 +1,19 @@
 package com.sojib.lockdot;
 
 import android.accessibilityservice.AccessibilityService;
-import android.content.BroadcastReceiver;
+import android.content.ComponentName;
 import android.content.Context;
-import android.content.Intent;
-import android.content.IntentFilter;
-import android.os.Build;
+import android.provider.Settings;
+import android.text.TextUtils;
 import android.view.accessibility.AccessibilityEvent;
-import android.widget.Toast;
 
 public class LockAccessibilityService extends AccessibilityService {
-    public static final String ACTION_WIDGET_LOCK =
-            "com.sojib.lockdot.action.WIDGET_LOCK";
-
-    private boolean receiverRegistered;
-
-    private final BroadcastReceiver lockReceiver = new BroadcastReceiver() {
-        @Override
-        public void onReceive(Context context, Intent intent) {
-            if (ACTION_WIDGET_LOCK.equals(intent.getAction())) {
-                lockScreen();
-            }
-        }
-    };
+    private static volatile LockAccessibilityService activeService;
 
     @Override
     protected void onServiceConnected() {
         super.onServiceConnected();
-        if (receiverRegistered) return;
-
-        IntentFilter filter = new IntentFilter(ACTION_WIDGET_LOCK);
-        try {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                registerReceiver(lockReceiver, filter, Context.RECEIVER_NOT_EXPORTED);
-            } else {
-                registerReceiver(lockReceiver, filter);
-            }
-            receiverRegistered = true;
-        } catch (RuntimeException exception) {
-            receiverRegistered = false;
-        }
+        activeService = this;
     }
 
     @Override
@@ -53,30 +27,40 @@ public class LockAccessibilityService extends AccessibilityService {
     }
 
     @Override
+    public boolean onUnbind(android.content.Intent intent) {
+        if (activeService == this) activeService = null;
+        return super.onUnbind(intent);
+    }
+
+    @Override
     public void onDestroy() {
-        if (receiverRegistered) {
-            try {
-                unregisterReceiver(lockReceiver);
-            } catch (RuntimeException ignored) {
-                // The receiver may already have been unregistered.
-            }
-            receiverRegistered = false;
-        }
+        if (activeService == this) activeService = null;
         super.onDestroy();
     }
 
-    public static void requestLock(Context context) {
-        Intent intent = new Intent(ACTION_WIDGET_LOCK);
-        intent.setPackage(context.getPackageName());
-        context.sendBroadcast(intent);
+    public static boolean isEnabled(Context context) {
+        String enabledServices = Settings.Secure.getString(
+                context.getContentResolver(),
+                Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES);
+        if (TextUtils.isEmpty(enabledServices)) return false;
+
+        ComponentName expected = new ComponentName(context, LockAccessibilityService.class);
+        String expectedFull = expected.flattenToString();
+        String expectedShort = expected.flattenToShortString();
+        TextUtils.SimpleStringSplitter splitter = new TextUtils.SimpleStringSplitter(':');
+        splitter.setString(enabledServices);
+        while (splitter.hasNext()) {
+            String entry = splitter.next();
+            if (expectedFull.equalsIgnoreCase(entry)
+                    || expectedShort.equalsIgnoreCase(entry)) return true;
+            ComponentName parsed = ComponentName.unflattenFromString(entry);
+            if (expected.equals(parsed)) return true;
+        }
+        return false;
     }
 
-    private void lockScreen() {
-        boolean success = performGlobalAction(GLOBAL_ACTION_LOCK_SCREEN);
-        if (!success) {
-            Toast.makeText(this,
-                    "Android could not lock the screen. Check Accessibility setup and try again.",
-                    Toast.LENGTH_SHORT).show();
-        }
+    public static boolean lockNow() {
+        LockAccessibilityService service = activeService;
+        return service != null && service.performGlobalAction(GLOBAL_ACTION_LOCK_SCREEN);
     }
 }
