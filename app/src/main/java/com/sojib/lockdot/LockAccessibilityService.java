@@ -63,4 +63,22 @@ public class LockAccessibilityService extends AccessibilityService {
         LockAccessibilityService service = activeService;
         return service != null && service.performGlobalAction(GLOBAL_ACTION_LOCK_SCREEN);
     }
+
+    public static boolean homeThenLock() {
+        LockAccessibilityService service = activeService;
+        if (service == null) return false;
+
+        // Move the launcher to the foreground before locking. This prevents
+        // Android from restoring DevicePulse after the screen is unlocked.
+        boolean homeRequested = service.performGlobalAction(GLOBAL_ACTION_HOME);
+        if (!homeRequested) return false;
+
+        new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(() -> {
+            LockAccessibilityService current = activeService;
+            if (current != null) {
+                current.performGlobalAction(GLOBAL_ACTION_LOCK_SCREEN);
+            }
+        }, 500L);
+        return true;
+    }
 }

@@ -2,8 +2,6 @@ package com.sojib.lockdot;
 
 import android.app.Activity;
 import android.os.Bundle;
-import android.os.Handler;
-import android.os.Looper;
 import android.widget.Toast;
 
 public class LockShortcutActivity extends Activity {
@@ -23,15 +21,13 @@ public class LockShortcutActivity extends Activity {
             Toast.makeText(this,
                     "Enable DevicePulse Accessibility in Settings first.",
                     Toast.LENGTH_LONG).show();
-            finish();
-            return;
+        } else if (!LockAccessibilityService.homeThenLock()) {
+            Toast.makeText(this,
+                    "DevicePulse Accessibility is not active. Open DevicePulse and enable it again.",
+                    Toast.LENGTH_LONG).show();
         }
 
-        // Finish this activity before locking the screen.
-        new Handler(Looper.getMainLooper()).postDelayed(() -> {
-            LockAccessibilityService.lockNow();
-        }, 500);
-
+        // The service has already sent HOME and scheduled the lock action.
         finish();
     }
 }
