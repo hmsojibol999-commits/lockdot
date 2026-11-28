@@ -159,18 +159,33 @@ public final class DeviceInfo {
     }
 
     public static String getSocName() {
+        String socModel = "";
+        String socMaker = "";
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            String soc = clean(Build.SOC_MODEL);
-            String manufacturer = clean(Build.SOC_MANUFACTURER);
-            if (!soc.isEmpty() && !isUnknown(soc)) {
-                return manufacturer.isEmpty() || isUnknown(manufacturer) ? soc : manufacturer + " " + soc;
-            }
+            socModel = clean(Build.SOC_MODEL);
+            socMaker = clean(Build.SOC_MANUFACTURER);
+            if (isUnknown(socModel)) socModel = "";
+            if (isUnknown(socMaker)) socMaker = "";
         }
         String cpuInfo = readCpuInfoValue("Hardware");
         if (cpuInfo.isEmpty()) cpuInfo = readCpuInfoValue("model name");
         if (cpuInfo.isEmpty()) cpuInfo = readCpuInfoValue("Processor");
-        if (!cpuInfo.isEmpty() && !isGenericCpuInfo(cpuInfo)) return cpuInfo;
         String hardware = clean(Build.HARDWARE);
+        String board = clean(Build.BOARD);
+
+        // 1) Public marketing name from a real chipset code reported by this phone.
+        String[] candidates = {socModel, cpuInfo, board, hardware};
+        for (String candidate : candidates) {
+            if (candidate.isEmpty() || isUnknown(candidate)) continue;
+            String marketing = SocNames.lookup(candidate);
+            if (marketing != null) {
+                String code = candidate.equalsIgnoreCase(marketing) ? "" : " (" + candidate + ")";
+                return marketing + code;
+            }
+        }
+        // 2) Raw value from Android when the code is not in the lookup table.
+        if (!socModel.isEmpty()) return socMaker.isEmpty() ? socModel : socMaker + " " + socModel;
+        if (!cpuInfo.isEmpty() && !isGenericCpuInfo(cpuInfo)) return cpuInfo;
         if (!hardware.isEmpty() && !isUnknown(hardware) && !isGenericCpuInfo(hardware)) return hardware + " (platform identifier)";
         return "SoC model not exposed by Android";
     }
