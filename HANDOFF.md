@@ -1,4 +1,4 @@
-# HANDOFF — DevicePulse 2.4.0
+# HANDOFF — DevicePulse 2.5.0
 
 ## Product scope
 
@@ -17,8 +17,9 @@ DevicePulse is an offline, native Java Android utility. The UI contains only Cha
 
 ## Device Performance
 
-- SoC name, logical core count, CPU frequency/load, GPU renderer, OS-visible RAM, data partition storage, display mode and overall Android thermal status.
-- GPU utilization and exact CPU/GPU temperatures are not available through standard Android APIs to ordinary apps on many devices; these fields remain Not exposed rather than guessed.
+- Device name/model, SoC identity, CPU architecture, online logical core count, CPU frequency/load, GPU renderer, OS-visible RAM, internal storage, display mode and overall Android thermal status.
+- GPU frequency/load and CPU/GPU temperatures are best-effort readings from readable vendor driver or thermal-zone nodes. Android does not expose every one of these values to ordinary apps on every phone; unavailable values remain Not exposed.
+- The old Mi 11X-specific Snapdragon/Adreno fallback has been removed. No CPU or GPU model is inferred from the phone model.
 
 ## Background behavior and permissions
 
@@ -36,12 +37,12 @@ DevicePulse is an offline, native Java Android utility. The UI contains only Cha
 ## Verification status
 
 - Source-level patch checks are performed by the Termux patch script.
-- Android compilation and physical Mi 11X runtime accuracy must be checked through GitHub Actions and device testing. Do not claim charge-time accuracy before comparing the displayed estimates with an actual charging session.
+- Android compilation and physical runtime behavior must be checked on multiple manufacturers (Mi 11X is only the first test device) through GitHub Actions and device testing. Do not claim charge-time accuracy before comparing the displayed estimates with an actual charging session.
 
 ## Device test checklist
 
 1. Confirm GitHub Actions build succeeds.
-2. Install the 2.4.0 APK over the existing app.
+2. Install the 2.5.0 APK over the existing app.
 3. Remove the old pinned Lock icon from the Home Screen; it belongs to the retired shortcut feature.
 4. Open DevicePulse and confirm only Charging Monitor and Device Performance appear.
 5. Connect a charger and compare estimated time-to-full and next-1% against actual elapsed time at several battery levels.

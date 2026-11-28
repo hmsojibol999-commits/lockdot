@@ -40,12 +40,17 @@ public class MainActivity extends Activity {
     private TextView batteryHealth;
     private TextView chargerMax;
 
+    private TextView deviceValue;
     private TextView socValue;
+    private TextView cpuArchitectureValue;
     private TextView coreValue;
     private TextView frequencyValue;
     private TextView cpuLoadValue;
+    private TextView cpuTemperatureValue;
     private TextView gpuValue;
+    private TextView gpuFrequencyValue;
     private TextView gpuLoadValue;
+    private TextView gpuTemperatureValue;
     private TextView ramValue;
     private TextView storageValue;
     private TextView displayValue;
@@ -136,18 +141,23 @@ public class MainActivity extends Activity {
 
         LinearLayout hardwareCard = createCard();
         addCardTo(root, hardwareCard, "DEVICE PERFORMANCE");
-        socValue = addRow(hardwareCard, "Processor", "Checking...");
+        deviceValue = addRow(hardwareCard, "Device", "Checking...");
+        socValue = addRow(hardwareCard, "Processor / SoC", "Checking...");
+        cpuArchitectureValue = addRow(hardwareCard, "CPU architecture", "Checking...");
         coreValue = addRow(hardwareCard, "CPU cores", "Checking...");
         frequencyValue = addRow(hardwareCard, "CPU frequency", "Checking...");
         cpuLoadValue = addRow(hardwareCard, "CPU load", "Checking...");
-        gpuValue = addRow(hardwareCard, "GPU", "Reading graphics driver...");
-        gpuLoadValue = addRow(hardwareCard, "GPU load", "Not exposed by standard Android");
+        cpuTemperatureValue = addRow(hardwareCard, "CPU / SoC temperature", "Checking...");
+        gpuValue = addRow(hardwareCard, "GPU renderer", "Reading graphics driver...");
+        gpuFrequencyValue = addRow(hardwareCard, "GPU frequency", "Checking...");
+        gpuLoadValue = addRow(hardwareCard, "GPU load", "Checking...");
+        gpuTemperatureValue = addRow(hardwareCard, "GPU temperature", "Checking...");
         ramValue = addRow(hardwareCard, "RAM (OS-visible)", "Checking...");
         storageValue = addRow(hardwareCard, "Internal storage", "Checking...");
         displayValue = addRow(hardwareCard, "Display", "Checking...");
         thermalValue = addRow(hardwareCard, "System thermal status", "Checking...");
         TextView hardwareNote = smallText(
-                "GPU utilization and exact CPU/GPU temperatures are not normally available to ordinary apps without vendor-specific access or root.");
+                "Device readings use Android APIs and readable hardware-driver data. Some manufacturers hide CPU frequency, GPU load or chip temperatures; those values are shown as unavailable instead of guessed.");
         LinearLayout.LayoutParams hardwareNoteParams = params(-1, -2);
         hardwareNoteParams.topMargin = dp(8);
         hardwareCard.addView(hardwareNote, hardwareNoteParams);
@@ -268,22 +278,26 @@ public class MainActivity extends Activity {
 
     private void updateHardware() {
         long now = SystemClock.elapsedRealtime();
-        if (lastSlowRefresh != 0 && now - lastSlowRefresh < 4_000L) {
-            double usage = DeviceInfo.readCpuUsagePercent();
-            cpuLoadValue.setText(Double.isNaN(usage)
-                    ? "Not exposed"
-                    : String.format(Locale.US, "%.0f%% (system estimate)", usage));
-            return;
-        }
-
-        lastSlowRefresh = now;
-        socValue.setText(DeviceInfo.getSocName());
-        coreValue.setText(DeviceInfo.getCpuCoreCount());
-        frequencyValue.setText(DeviceInfo.getCpuFrequency());
         double usage = DeviceInfo.readCpuUsagePercent();
         cpuLoadValue.setText(Double.isNaN(usage)
-                ? "Not exposed"
-                : String.format(Locale.US, "%.0f%% (system estimate)", usage));
+                ? "Not exposed by kernel"
+                : String.format(Locale.US, "%.0f%% (system-wide estimate)", usage));
+
+        double gpuLoad = DeviceInfo.readGpuLoadPercent();
+        gpuLoadValue.setText(Double.isNaN(gpuLoad)
+                ? "Not exposed by GPU driver"
+                : String.format(Locale.US, "%.0f%% (driver counter)", gpuLoad));
+
+        if (lastSlowRefresh != 0 && now - lastSlowRefresh < 4_000L) return;
+        lastSlowRefresh = now;
+        deviceValue.setText(DeviceInfo.getDeviceName());
+        socValue.setText(DeviceInfo.getSocName());
+        cpuArchitectureValue.setText(DeviceInfo.getCpuArchitecture());
+        coreValue.setText(DeviceInfo.getCpuCoreCount());
+        frequencyValue.setText(DeviceInfo.getCpuFrequency());
+        cpuTemperatureValue.setText(DeviceInfo.getCpuTemperature());
+        gpuFrequencyValue.setText(DeviceInfo.getGpuFrequency());
+        gpuTemperatureValue.setText(DeviceInfo.getGpuTemperature());
         ramValue.setText(DeviceInfo.getRam(this));
         storageValue.setText(DeviceInfo.getStorage(this));
         displayValue.setText(DeviceInfo.getDisplayInfo(this));
