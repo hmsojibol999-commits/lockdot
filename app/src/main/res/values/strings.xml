@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">DevicePulse</string>
+    <string name="accessibility_service_label">DevicePulse floating lock button</string>
+    <string name="accessibility_service_description">Shows one movable floating lock button. Tapping it runs Android's Lock Screen action. This service does not read screen content, text, or app windows.</string>
+</resources>
